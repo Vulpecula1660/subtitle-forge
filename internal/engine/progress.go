@@ -1,5 +1,7 @@
 package engine
 
+import "time"
+
 // Phase represents the current processing phase.
 type Phase int
 
@@ -8,6 +10,7 @@ const (
 	PhaseExtracting
 	PhaseSplitting
 	PhaseUploading
+	PhaseWaitingServer // URL mode: waiting for API to download & transcribe
 	PhaseMerging
 	PhaseGenerating
 	PhaseDone
@@ -24,6 +27,8 @@ func (p Phase) String() string {
 		return "Splitting audio"
 	case PhaseUploading:
 		return "Uploading chunks"
+	case PhaseWaitingServer:
+		return "Waiting for server"
 	case PhaseMerging:
 		return "Merging transcripts"
 	case PhaseGenerating:
@@ -69,6 +74,7 @@ func (c ChunkStatus) Symbol() string {
 type Progress struct {
 	Phase         Phase
 	Percent       float64 // 0–100, used by PhaseExtracting
+	Elapsed       time.Duration // time since request started (PhaseWaitingServer)
 	ChunkTotal    int
 	ChunkStatuses []ChunkStatus
 	CurrentKey    string // masked key

@@ -120,6 +120,12 @@ chunked processing for long files, and intelligent subtitle generation.`,
 				case engine.PhaseSplitting:
 					fmt.Println("  Splitting audio into chunks...")
 				case engine.PhaseUploading:
+					if flagURL != "" && p.CurrentKey == "" {
+						// URL mode: initial message before API call
+						fmt.Println("  Sending URL to ElevenLabs API...")
+						fmt.Println("  Server will download and transcribe the video. This may take a few minutes.")
+						break
+					}
 					if p.CurrentKey == "" {
 						break
 					}
@@ -144,9 +150,16 @@ chunked processing for long files, and intelligent subtitle generation.`,
 						fmt.Printf("  Chunks: %d/%d done, %d uploading [key: %s, %d keys active]\n",
 							done, total, uploading, p.CurrentKey, p.ActiveKeys)
 					}
+				case engine.PhaseWaitingServer:
+					elapsed := p.Elapsed.Round(time.Second)
+					fmt.Fprintf(os.Stdout, "\r  Waiting for server response... (%s)", elapsed)
 				case engine.PhaseMerging:
 					fmt.Println("  Merging transcripts...")
 				case engine.PhaseGenerating:
+					if flagURL != "" {
+						// Clear the \r waiting line before printing next phase
+						fmt.Println()
+					}
 					fmt.Println("  Generating subtitles...")
 				case engine.PhaseDone:
 					fmt.Println("  Done!")

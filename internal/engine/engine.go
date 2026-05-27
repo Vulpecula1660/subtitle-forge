@@ -334,6 +334,29 @@ func (e *Engine) transcribeURL(ctx context.Context, opts TranscribeOptions, lang
 	}
 
 	e.reportPhase(PhaseUploading)
+
+	// Start a ticker goroutine to show elapsed time while waiting for the API.
+	// The API downloads the video and transcribes it server-side — this can take minutes.
+	waitStart := time.Now()
+	waitDone := make(chan struct{})
+	go func() {
+		ticker := time.NewTicker(5 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ticker.C:
+				if e.OnProgress != nil {
+					e.OnProgress(Progress{
+						Phase:   PhaseWaitingServer,
+						Elapsed: time.Since(waitStart),
+					})
+				}
+			case <-waitDone:
+				return
+			}
+		}
+	}()
+
 	transcript, _, err := e.Client.TranscribeWithRetry(ctx, apiKey, req, retryConfig,
 		func(kind api.ErrorKind) (string, bool) {
 			newKey, ok := e.KeyMgr.OnKeyError(apiKey, kind)
@@ -343,6 +366,8 @@ func (e *Engine) transcribeURL(ctx context.Context, opts TranscribeOptions, lang
 			return newKey, ok
 		},
 	)
+	close(waitDone)
+
 	if err != nil {
 		e.reportPhase(PhaseFailed)
 		return nil, err

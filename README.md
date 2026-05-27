@@ -153,4 +153,4 @@ internal/
 
 ## License
 
-GPL3
+MIT
