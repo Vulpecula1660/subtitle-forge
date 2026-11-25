@@ -145,9 +145,9 @@ func buildMultipartBody(req *TranscribeRequest) ([]byte, string, error) {
 			w.WriteField("num_speakers", strconv.Itoa(req.NumSpeakers))
 		}
 	}
-	if req.TagAudioEvents {
-		w.WriteField("tag_audio_events", "true")
-	}
+	// Always send this explicitly: the API default is true, so omitting it
+	// when false would leave audio-event tagging enabled.
+	w.WriteField("tag_audio_events", strconv.FormatBool(req.TagAudioEvents))
 	if req.TimestampsGranularity != "" {
 		w.WriteField("timestamps_granularity", req.TimestampsGranularity)
 	}

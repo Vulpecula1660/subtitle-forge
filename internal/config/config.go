@@ -19,11 +19,11 @@ type Config struct {
 }
 
 type APIConfig struct {
-	Model                  string `toml:"model"`
-	Language               string `toml:"language"`
-	Diarize                bool   `toml:"diarize"`
-	TagAudioEvents         bool   `toml:"tag_audio_events"`
-	TimestampsGranularity  string `toml:"timestamps_granularity"`
+	Model                 string `toml:"model"`
+	Language              string `toml:"language"`
+	Diarize               bool   `toml:"diarize"`
+	TagAudioEvents        bool   `toml:"tag_audio_events"`
+	TimestampsGranularity string `toml:"timestamps_granularity"`
 }
 
 type ProxyConfig struct {
@@ -51,7 +51,7 @@ type SubtitleConfig struct {
 	LatinCPS          int     `toml:"latin_cps"`
 	CJKCharsPerLine   int     `toml:"cjk_chars_per_line"`
 	LatinCharsPerLine int     `toml:"latin_chars_per_line"`
-	ClampFactor       float64 `toml:"clamp_factor"`    // word duration clamp: median × factor (0=off, default 2.5)
+	ClampFactor       float64 `toml:"clamp_factor"`      // word duration clamp: median × factor (0=off, default 2.5)
 	MaxWordDuration   float64 `toml:"max_word_duration"` // absolute max word duration in seconds (default 3.0)
 }
 
@@ -62,55 +62,55 @@ type MediaConfig struct {
 }
 
 type OutputConfig struct {
-	Format             string         `toml:"format"`              // "srt" (default) or "ass"
-	TrackWords         bool           `toml:"track_words"`         // word-level karaoke highlighting (ass only)
+	Format             string         `toml:"format"`      // "srt" (default) or "ass"
+	TrackWords         bool           `toml:"track_words"` // word-level karaoke highlighting (ass only)
 	WordLevelSRT       bool           `toml:"word_level_srt"`
 	SaveTranscriptJSON bool           `toml:"save_transcript_json"`
 	OutputDir          string         `toml:"output_dir"`
-	ASS                ASSStyleConfig `toml:"ass"`                 // ASS style overrides
+	ASS                ASSStyleConfig `toml:"ass"` // ASS style overrides
 }
 
 // ASSStyleConfig holds user overrides for ASS subtitle styling.
 // Zero/empty values mean "use language preset default".
 type ASSStyleConfig struct {
-	FontName     string  `toml:"font_name"`      // empty = auto by language
-	FontSize     int     `toml:"font_size"`       // 0 = auto by language
-	Bold         *int    `toml:"bold"`            // nil = auto; -1=true, 0=false
-	Outline      float64 `toml:"outline"`         // 0 = auto by language
-	Shadow       float64 `toml:"shadow"`          // 0 = auto (default 1.0)
-	Blur         float64 `toml:"blur"`            // 0 = auto (default 0.8)
-	Spacing      float64 `toml:"spacing"`         // 0 = auto by language
-	MarginL      int     `toml:"margin_l"`        // 0 = auto (default 120)
-	MarginR      int     `toml:"margin_r"`        // 0 = auto (default 120)
-	MarginV      int     `toml:"margin_v"`        // 0 = auto (default 50)
-	WrapStyle    *int    `toml:"wrap_style"`      // nil = auto (default 3)
-	PrimaryColor string  `toml:"primary_color"`   // empty = &H00FFFFFF
-	KaraokeColor string  `toml:"karaoke_color"`   // empty = &H0000FFFF
-	OutlineColor string  `toml:"outline_color"`   // empty = &H00000000
-	BackColor    string  `toml:"back_color"`      // empty = &HA0000000
-	PlayResX     int     `toml:"play_res_x"`      // 0 = 1920
-	PlayResY     int     `toml:"play_res_y"`      // 0 = 1080
+	FontName     string  `toml:"font_name"`     // empty = auto by language
+	FontSize     int     `toml:"font_size"`     // 0 = auto by language
+	Bold         *int    `toml:"bold"`          // nil = auto; -1=true, 0=false
+	Outline      float64 `toml:"outline"`       // 0 = auto by language
+	Shadow       float64 `toml:"shadow"`        // 0 = auto (default 1.0)
+	Blur         float64 `toml:"blur"`          // 0 = auto (default 0.8)
+	Spacing      float64 `toml:"spacing"`       // 0 = auto by language
+	MarginL      int     `toml:"margin_l"`      // 0 = auto (default 120)
+	MarginR      int     `toml:"margin_r"`      // 0 = auto (default 120)
+	MarginV      int     `toml:"margin_v"`      // 0 = auto (default 50)
+	WrapStyle    *int    `toml:"wrap_style"`    // nil = auto (default 3)
+	PrimaryColor string  `toml:"primary_color"` // empty = &H00FFFFFF
+	KaraokeColor string  `toml:"karaoke_color"` // empty = &H0000FFFF
+	OutlineColor string  `toml:"outline_color"` // empty = &H00000000
+	BackColor    string  `toml:"back_color"`    // empty = &HA0000000
+	PlayResX     int     `toml:"play_res_x"`    // 0 = 1920
+	PlayResY     int     `toml:"play_res_y"`    // 0 = 1080
 }
 
 // DefaultConfig returns a Config with all default values matching the PLAN.
 func DefaultConfig() *Config {
 	return &Config{
 		API: APIConfig{
-			Model:                 "scribe_v2",
-			Language:              "",
+			Model:                 "scribe_v3",
+			Language:              "ja",
 			Diarize:               false,
-			TagAudioEvents:        true,
+			TagAudioEvents:        false,
 			TimestampsGranularity: "word",
 		},
 		Proxy: ProxyConfig{
 			URL: "",
 		},
 		Processing: ProcessingConfig{
-			SplitThresholdMin:    30,
-			MaxConcurrentUploads: 3,
+			SplitThresholdMin:    300,
+			MaxConcurrentUploads: 1,
 			MaxRetries:           5,
 			RetryBaseDelaySec:    1,
-			RateLimitPerMinute:   30,
+			RateLimitPerMinute:   300,
 		},
 		Network: NetworkConfig{
 			ConnectTimeoutSec: 30,

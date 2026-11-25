@@ -198,17 +198,17 @@ func WriteASS(path string, subs []SubtitleEntry, cfg ASSConfig) error {
 	// Style line with float Outline/Shadow, configurable Bold/Margins/Spacing
 	fmt.Fprintf(f, "Style: Default,%s,%d,%s,%s,%s,%s,%d,0,0,0,100,100,%.1f,0,1,%.1f,%.1f,2,%d,%d,%d,1\n",
 		cfg.FontName, cfg.FontSize,
-		cfg.PrimaryColor,  // PrimaryColour
-		cfg.KaraokeColor,  // SecondaryColour (karaoke fill)
-		cfg.OutlineColor,  // OutlineColour
-		cfg.BackColor,     // BackColour
-		cfg.Bold,          // Bold (-1=true, 0=false)
-		cfg.Spacing,       // Spacing
-		cfg.Outline,       // Outline (float)
-		cfg.Shadow,        // Shadow (float)
-		cfg.MarginL,       // MarginL
-		cfg.MarginR,       // MarginR
-		cfg.MarginV,       // MarginV
+		cfg.PrimaryColor, // PrimaryColour
+		cfg.KaraokeColor, // SecondaryColour (karaoke fill)
+		cfg.OutlineColor, // OutlineColour
+		cfg.BackColor,    // BackColour
+		cfg.Bold,         // Bold (-1=true, 0=false)
+		cfg.Spacing,      // Spacing
+		cfg.Outline,      // Outline (float)
+		cfg.Shadow,       // Shadow (float)
+		cfg.MarginL,      // MarginL
+		cfg.MarginR,      // MarginR
+		cfg.MarginV,      // MarginV
 	)
 	fmt.Fprintf(f, "\n")
 
@@ -310,42 +310,9 @@ func joinSep(isCJK bool) string {
 }
 
 // assEscapeText escapes plain text for ASS (no karaoke) and adds \N line breaks.
+// It uses the same balanced two-line wrapping as SRT output.
 func assEscapeText(text string, cpl int) string {
-	chars := util.CharCount(text)
-	if chars <= cpl || cpl <= 0 {
-		return text
-	}
-
-	// Split into two lines at a good break point
-	runes := []rune(text)
-	mid := len(runes) / 2
-	bestPos := -1
-	bestDist := len(runes)
-
-	for i := 0; i < len(runes); i++ {
-		r := runes[i]
-		isSplitPoint := r == ' ' || r == ',' || r == ';' ||
-			r == '\u3001' || r == '\u3002' || r == '\uff0c' || r == '\uff1b' ||
-			r == '.' || r == '!' || r == '?' || r == '\uff01' || r == '\uff1f'
-		if isSplitPoint {
-			dist := abs(i - mid)
-			if dist < bestDist {
-				bestDist = dist
-				bestPos = i
-			}
-		}
-	}
-
-	if bestPos > 0 && bestPos < len(runes)-1 {
-		line1 := strings.TrimSpace(string(runes[:bestPos+1]))
-		line2 := strings.TrimSpace(string(runes[bestPos+1:]))
-		if line1 != "" && line2 != "" {
-			return line1 + "\\N" + line2
-		}
-	}
-
-	// Fallback: split at middle
-	return string(runes[:mid]) + "\\N" + string(runes[mid:])
+	return strings.Join(wrapTwoLines(text, cpl), "\\N")
 }
 
 // assInsertLineBreaks inserts \N line breaks into karaoke text when the
