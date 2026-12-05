@@ -2,6 +2,7 @@ package util
 
 import (
 	"fmt"
+	"math"
 	"time"
 )
 
@@ -19,10 +20,13 @@ func FormatSRTTime(seconds float64) string {
 	if seconds < 0 {
 		seconds = 0
 	}
-	h := int(seconds) / 3600
-	m := (int(seconds) % 3600) / 60
-	s := int(seconds) % 60
-	ms := int((seconds - float64(int(seconds))) * 1000)
+	// Round to the nearest millisecond; truncating would shift every
+	// timestamp early (14.12 → 00:00:14,119).
+	total := int64(math.Round(seconds * 1000))
+	ms := total % 1000
+	s := (total / 1000) % 60
+	m := (total / 60000) % 60
+	h := total / 3600000
 	return fmt.Sprintf("%02d:%02d:%02d,%03d", h, m, s, ms)
 }
 
@@ -31,10 +35,11 @@ func FormatASSTime(seconds float64) string {
 	if seconds < 0 {
 		seconds = 0
 	}
-	h := int(seconds) / 3600
-	m := (int(seconds) % 3600) / 60
-	s := int(seconds) % 60
-	cs := int((seconds - float64(int(seconds))) * 100)
+	total := int64(math.Round(seconds * 100))
+	cs := total % 100
+	s := (total / 100) % 60
+	m := (total / 6000) % 60
+	h := total / 360000
 	return fmt.Sprintf("%d:%02d:%02d.%02d", h, m, s, cs)
 }
 

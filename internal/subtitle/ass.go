@@ -277,101 +277,97 @@ func kfCentiseconds(words []WordTiming, i int, subEnd float64) int {
 }
 
 // buildKaraokeText creates the ASS text body with \kf tags for word-level highlighting.
+// If the subtitle starts before its first word (lead-in), an empty \k tag
+// holds the highlight until the word is spoken.
 func buildKaraokeText(sub SubtitleEntry, cfg ASSConfig, blurPrefix string) string {
-	var parts []string
-	for i, w := range sub.Words {
-		cs := kfCentiseconds(sub.Words, i, sub.End)
+	tags := karaokeTags(sub)
+	brk := karaokeBreak(sub, cfg)
 
-		if i == 0 && blurPrefix != "" {
-			// Merge blur into first tag: {\blur0.8\kf80}word
-			inner := blurPrefix[:len(blurPrefix)-1] // "{\blur0.8"
-			parts = append(parts, fmt.Sprintf("%s\\kf%d}%s", inner, cs, w.Text))
-		} else {
-			parts = append(parts, fmt.Sprintf("{\\kf%d}%s", cs, w.Text))
-		}
+	var b strings.Builder
+	if blurPrefix != "" {
+		b.WriteString(blurPrefix[:len(blurPrefix)-1]) // "{\blur0.8"
 	}
-
-	result := strings.Join(parts, joinSep(cfg.IsCJK))
-
-	// Handle line breaks for long lines
-	result = assInsertLineBreaks(result, sub, cfg)
-
-	return result
+	lead := int(math.Round((sub.Words[0].Start - sub.Start) * 100))
+	if lead > 0 {
+		if blurPrefix == "" {
+			b.WriteString("{")
+		}
+		fmt.Fprintf(&b, "\\k%d}", lead)
+	} else if blurPrefix != "" {
+		// merge blur into the first word's tag: {\blur0.8\kf80}word
+		tags[0] = strings.TrimPrefix(tags[0], "{")
+	}
+	for i, t := range tags {
+		if i > 0 {
+			if i == brk {
+				b.WriteString("\\N")
+			} else if sub.Words[i].SpaceBefore || (!cfg.IsCJK && !hasSpaceInfo(sub.Words)) {
+				b.WriteByte(' ')
+			}
+		}
+		b.WriteString(t)
+	}
+	return b.String()
 }
 
-// joinSep returns the separator between karaoke words.
-// CJK: no space (characters are self-spacing).
-// Latin: space between words.
-func joinSep(isCJK bool) string {
-	if isCJK {
-		return ""
+func karaokeTags(sub SubtitleEntry) []string {
+	tags := make([]string, len(sub.Words))
+	for i, w := range sub.Words {
+		tags[i] = fmt.Sprintf("{\\kf%d}%s", kfCentiseconds(sub.Words, i, sub.End), w.Text)
 	}
-	return " "
+	return tags
+}
+
+// hasSpaceInfo reports whether any word carries spacing information. Entries
+// built by hand (or from old transcripts) have none, and Latin words are then
+// separated by spaces as before.
+func hasSpaceInfo(words []WordTiming) bool {
+	for _, w := range words {
+		if w.SpaceBefore {
+			return true
+		}
+	}
+	return false
+}
+
+// karaokeBreak returns the word index before which a \N line break goes, or
+// -1. It uses the same break scoring as SRT wrapping, restricted to word
+// boundaries.
+func karaokeBreak(sub SubtitleEntry, cfg ASSConfig) int {
+	if cfg.CharsPerLine <= 0 || len(sub.Words) < 2 {
+		return -1
+	}
+	sep := !cfg.IsCJK && !hasSpaceInfo(sub.Words)
+	var runes []rune
+	pos := make([]int, len(sub.Words))
+	for i, w := range sub.Words {
+		if i > 0 && (w.SpaceBefore || sep) {
+			runes = append(runes, ' ')
+		}
+		pos[i] = len(runes)
+		runes = append(runes, []rune(w.Text)...)
+	}
+	if trimmedLen(runes) <= cfg.CharsPerLine {
+		return -1
+	}
+	best, bestScore := -1, math.Inf(1)
+	for k := 1; k < len(sub.Words); k++ {
+		c := breakCost(runes, pos[k])
+		if math.IsInf(c, 1) {
+			continue
+		}
+		l1, l2 := trimmedLen(runes[:pos[k]]), trimmedLen(runes[pos[k]:])
+		score := 2*c + balanceWeight*math.Abs(float64(l1-l2)) +
+			1000*float64(max(l1-cfg.CharsPerLine, 0)+max(l2-cfg.CharsPerLine, 0))
+		if score < bestScore {
+			best, bestScore = k, score
+		}
+	}
+	return best
 }
 
 // assEscapeText escapes plain text for ASS (no karaoke) and adds \N line breaks.
 // It uses the same balanced two-line wrapping as SRT output.
 func assEscapeText(text string, cpl int) string {
 	return strings.Join(wrapTwoLines(text, cpl), "\\N")
-}
-
-// assInsertLineBreaks inserts \N line breaks into karaoke text when the
-// total character count exceeds chars-per-line. Inserts the break between
-// karaoke tag groups at the optimal position.
-func assInsertLineBreaks(text string, sub SubtitleEntry, cfg ASSConfig) string {
-	if cfg.CharsPerLine <= 0 {
-		return text
-	}
-
-	totalChars := 0
-	for _, w := range sub.Words {
-		totalChars += util.CharCount(w.Text)
-	}
-
-	if totalChars <= cfg.CharsPerLine {
-		return text // fits on one line
-	}
-
-	// Find the best word index to insert a line break
-	targetChars := totalChars / 2
-	cumChars := 0
-	bestIdx := -1
-	bestDist := totalChars
-
-	for i, w := range sub.Words {
-		cumChars += util.CharCount(w.Text)
-		dist := abs(cumChars - targetChars)
-		if dist < bestDist {
-			bestDist = dist
-			bestIdx = i
-		}
-	}
-
-	if bestIdx < 0 || bestIdx >= len(sub.Words)-1 {
-		return text
-	}
-
-	// Rebuild with \N inserted after bestIdx.
-	// Preserve the blur tag on the first word if present.
-	var parts1, parts2 []string
-	sep := joinSep(cfg.IsCJK)
-
-	for i, w := range sub.Words {
-		cs := kfCentiseconds(sub.Words, i, sub.End)
-
-		var tag string
-		if i == 0 && cfg.Blur > 0 && cfg.Karaoke {
-			tag = fmt.Sprintf("{\\blur%.1f\\kf%d}%s", cfg.Blur, cs, w.Text)
-		} else {
-			tag = fmt.Sprintf("{\\kf%d}%s", cs, w.Text)
-		}
-
-		if i <= bestIdx {
-			parts1 = append(parts1, tag)
-		} else {
-			parts2 = append(parts2, tag)
-		}
-	}
-
-	return strings.Join(parts1, sep) + "\\N" + strings.Join(parts2, sep)
 }

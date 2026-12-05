@@ -53,6 +53,9 @@ type SubtitleConfig struct {
 	LatinCharsPerLine int     `toml:"latin_chars_per_line"`
 	ClampFactor       float64 `toml:"clamp_factor"`      // word duration clamp: median × factor (0=off, default 2.5)
 	MaxWordDuration   float64 `toml:"max_word_duration"` // absolute max word duration in seconds (default 3.0)
+	Linger            float64 `toml:"linger"`            // keep a subtitle up to N seconds after speech ends, if the gap allows (default 0.5)
+	CloseGap          float64 `toml:"close_gap"`         // gaps shorter than N seconds are closed to min_gap to avoid flicker (default 0.5)
+	PauseSplit        float64 `toml:"pause_split"`       // a pause longer than N seconds always starts a new subtitle (default 1.2)
 }
 
 type MediaConfig struct {
@@ -126,6 +129,9 @@ func DefaultConfig() *Config {
 			LatinCharsPerLine: 42,
 			ClampFactor:       2.5,
 			MaxWordDuration:   3.0,
+			Linger:            0.5,
+			CloseGap:          0.5,
+			PauseSplit:        1.2,
 		},
 		Media: MediaConfig{
 			AudioBitrate:    "192k",

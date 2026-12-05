@@ -11,11 +11,13 @@ Elevate wraps the ElevenLabs Speech-to-Text API into a battle-tested CLI pipelin
 - **Speaker diarization** — up to 32 speakers, automatically labeled in the transcript.
 - **Audio event tagging** — `[laughter]`, `[applause]`, `[music]` and other non-speech sounds are captured with accurate timestamps.
 - **URL transcription** — transcribe YouTube, TikTok, or any hosted video/audio URL directly. ElevenLabs downloads the media server-side; nothing is saved locally.
-- **Chunked processing** — long files are automatically split, transcribed in parallel, and merged back with correct timestamps. Crash recovery via state files means you never re-upload a completed chunk.
+- **Chunked processing** — long files are automatically split at silences (so no word is cut between chunks), transcribed in parallel, and merged back with correct timestamps. Crash recovery via state files means you never re-upload a completed chunk.
 - **API key rotation** — add multiple ElevenLabs keys, each tracked with per-key usage stats. When one key hits its quota, the next one picks up automatically.
 - **SOCKS5 proxy** — native SOCKS5 support for regions where ElevenLabs is not directly reachable.
 - **FFmpeg progress** — real-time percentage display during audio extraction from video files.
-- **Intelligent duration clamping** — word-level timestamp correction prevents subtitles from displaying too long (common STT artifact), reducing >7s subtitle occurrences by ~50%.
+- **Timestamp repair** — punctuation glued to the next word (`。2`, `？Harry`) is split off and re-timed, and anomalously long tokens are clamped, so subtitles neither appear seconds early nor stay up through silences.
+- **Readable timing** — sentences too long for one subtitle are split at pauses and phrase boundaries instead of being cut off at the maximum duration; subtitles linger briefly after speech, short gaps are closed to avoid flicker, and subtitles never overlap.
+- **Line breaking** — two-line wrapping prefers punctuation and phrase boundaries, never splits a katakana/Latin word or a number, and follows Japanese line-start/line-end rules (kinsoku).
 
 ## Quick Start
 
@@ -74,6 +76,16 @@ For `movie.mkv`, Elevate produces:
 | `movie.srt` | Production-ready subtitles |
 | `movie.transcript.json` | Raw API response with word-level timestamps |
 
+### Regenerate subtitles without re-transcribing
+
+After changing `[subtitle]` settings, rebuild the subtitles from the saved transcript (no upload, no API quota):
+
+```bash
+./elevate subtitle movie.transcript.json            # → movie.srt
+./elevate subtitle movie.transcript.json -f ass -t  # → movie.ass with karaoke
+./elevate subtitle movie.transcript.json --fps 23.976 -o out/
+```
+
 ## Configuration
 
 On first run, Elevate creates `~/.config/elevate/config.toml` with sensible defaults:
@@ -98,6 +110,9 @@ cjk_chars_per_line = 18
 latin_chars_per_line = 42
 clamp_factor = 2.5         # word duration clamping multiplier
 max_word_duration = 3.0    # absolute max word duration (seconds)
+linger = 0.5               # keep a subtitle up to N s after speech ends (if the gap allows)
+close_gap = 0.5            # close gaps shorter than N s to 2 frames (avoids flicker)
+pause_split = 1.2          # a pause longer than N s always starts a new subtitle
 
 [processing]
 split_threshold_min = 8    # split files longer than N minutes
@@ -147,7 +162,7 @@ internal/
 
 ## Known Limitations
 
-- **ElevenLabs merged token bug** — Scribe occasionally merges sentence-ending punctuation with the next word (e.g., `？Harry。`). Affects ~10 tokens per 2-hour film, primarily with English names in CJK speech. Tracked upstream at [elevenlabs-python#607](https://github.com/elevenlabs/elevenlabs-python/issues/607).
+- **ElevenLabs merged token bug** — Scribe occasionally merges sentence-ending punctuation with the next word (e.g., `？Harry。`), and the token then spans the pause between the sentences. Elevate splits these tokens and estimates the word's timing from the token end, which is accurate to within a few hundred milliseconds. Tracked upstream at [elevenlabs-python#607](https://github.com/elevenlabs/elevenlabs-python/issues/607).
 - **Non-deterministic results** — the STT model may return slightly different transcripts for the same audio across API calls. Use the `seed` parameter (planned) for reproducibility.
 - **URL mode skips chunking** — `--url` sends the full URL to ElevenLabs; local chunking does not apply. Files up to 10 hours / 3 GB are supported by the API.
 

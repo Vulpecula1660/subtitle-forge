@@ -7,76 +7,100 @@ import (
 	"github.com/user/elevate/internal/api"
 )
 
+// minClampThreshold is the shortest token duration that is ever treated as
+// anomalous. Single CJK characters have a median duration of ~0.1s, so a
+// purely relative threshold would flag ordinary drawn-out syllables.
+const minClampThreshold = 1.0
+
 // ClampResult holds statistics from the clamping pass.
 type ClampResult struct {
 	TotalWords     int
 	ClampedWords   int
-	MedianDuration float64
-	Threshold      float64
+	MedianDuration float64 // median duration per letter/digit
+	Threshold      float64 // threshold for a single-character token
+	factor         float64
+	maxWordDur     float64
+}
+
+// ThresholdFor returns the anomaly threshold for a token with n letters/digits.
+func (r ClampResult) ThresholdFor(n int) float64 {
+	if n < 1 {
+		n = 1
+	}
+	t := math.Max(r.MedianDuration*r.factor*float64(n), minClampThreshold)
+	return math.Min(t, r.maxWordDur)
 }
 
 // ClampWordTimestamps fixes anomalous word durations from the STT API.
 //
-// The ElevenLabs API occasionally returns word tokens with End timestamps
-// far beyond the actual spoken duration (e.g., a single word spanning 30-120s
-// because the model merged it with a long silence or music section).
+// The API occasionally returns tokens whose span includes a long silence or
+// music section. Run SplitMergedTokens first: most such tokens are punctuation
+// glued to the next word, and those are better fixed by splitting.
 //
-// Algorithm (based on stable-ts clamp_max):
-//  1. Compute median duration of all "normal" word tokens (dur < 3s).
-//  2. threshold = median × clampFactor (default 2.5).
-//  3. Also enforce an absolute maxWordDur ceiling (default 3.0s).
-//  4. For any word where dur > min(threshold, maxWordDur):
-//     set word.End = word.Start + clampedDuration.
-//     The clamped duration is min(threshold, maxWordDur, 1.0) — never more than 1s.
+// Algorithm (loosely based on stable-ts clamp_max):
+//  1. Compute the median duration per letter/digit over normal tokens (< 3s).
+//     Using a per-character median keeps the threshold meaningful for both
+//     word-level (Latin) and character-level (CJK) tokens.
+//  2. threshold(token) = max(median × clampFactor × chars, 1.0s), capped at
+//     maxWordDur.
+//  3. A token longer than its threshold is shrunk to max(median × factor ×
+//     chars, 0.25s). The silence is assumed to be on the side facing a
+//     sentence boundary: a token that starts a sentence keeps its End (the
+//     silence is before it), any other token keeps its Start.
 //
-// clampFactor=0 disables clamping entirely.
+// clampFactor=0 disables clamping entirely. Words are modified in place.
 func ClampWordTimestamps(words []api.Word, clampFactor float64, maxWordDur float64) ClampResult {
-	result := ClampResult{TotalWords: len(words)}
+	result := ClampResult{TotalWords: len(words), factor: clampFactor, maxWordDur: maxWordDur}
 
 	if clampFactor <= 0 {
 		return result
 	}
+	if result.maxWordDur <= 0 {
+		result.maxWordDur = math.Inf(1)
+	}
 
-	// Collect durations of normal word tokens for median calculation.
-	var durs []float64
+	var perRune []float64
 	for i := range words {
 		if words[i].Type != "word" {
 			continue
 		}
+		n := contentRunes(words[i].Text)
 		dur := words[i].End - words[i].Start
-		if dur > 0 && dur < 3.0 {
-			durs = append(durs, dur)
+		if n > 0 && dur > 0 && dur < 3.0 {
+			perRune = append(perRune, dur/float64(n))
 		}
 	}
-
-	if len(durs) == 0 {
+	if len(perRune) == 0 {
 		return result
 	}
+	sort.Float64s(perRune)
+	result.MedianDuration = perRune[len(perRune)/2]
+	result.Threshold = result.ThresholdFor(1)
 
-	sort.Float64s(durs)
-	median := durs[len(durs)/2]
-	result.MedianDuration = median
-
-	// Dynamic threshold from median.
-	dynThreshold := median * clampFactor
-
-	// Effective threshold: the smaller of dynamic and absolute max.
-	threshold := math.Min(dynThreshold, maxWordDur)
-	result.Threshold = threshold
-
-	// Clamped duration: when we fix a word, set it to at most 1.0s
-	// or the threshold — whichever is smaller.
-	clampTo := math.Min(threshold, 1.0)
-
+	prevEndsSentence := true // start of transcript counts as a boundary
 	for i := range words {
-		if words[i].Type != "word" {
+		w := &words[i]
+		if w.Type != "word" {
 			continue
 		}
-		dur := words[i].End - words[i].Start
-		if dur > threshold {
-			words[i].End = words[i].Start + clampTo
+		n := contentRunes(w.Text)
+		if n == 0 {
+			// punctuation-only token
+			prevEndsSentence = ClassifyPunctuation(w.Text) <= PunctMedium
+			continue
+		}
+
+		dur := w.End - w.Start
+		if th := result.ThresholdFor(n); dur > th {
+			target := math.Min(math.Max(result.MedianDuration*clampFactor*float64(n), 0.25), th)
+			if prevEndsSentence {
+				w.Start = w.End - target
+			} else {
+				w.End = w.Start + target
+			}
 			result.ClampedWords++
 		}
+		prevEndsSentence = ClassifyPunctuation(w.Text) <= PunctMedium
 	}
 
 	return result

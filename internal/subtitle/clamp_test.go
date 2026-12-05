@@ -144,14 +144,43 @@ func TestClampWordTimestamps_RealTranscript(t *testing.T) {
 			continue
 		}
 		dur := w.End - w.Start
-		if dur > result.Threshold+0.001 { // tiny epsilon for float
+		if th := result.ThresholdFor(contentRunes(w.Text)); dur > th+0.001 { // tiny epsilon for float
 			t.Errorf("word %q still has dur=%.2f after clamp (threshold=%.3f)",
-				w.Text, dur, result.Threshold)
+				w.Text, dur, th)
 		}
 	}
 
-	// We expect significant anomaly reduction
-	if result.ClampedWords < 50 {
-		t.Errorf("expected at least 50 clamped words for HP transcript, got %d", result.ClampedWords)
+	if result.ClampedWords == 0 && anomBefore > 0 {
+		t.Errorf("expected anomalies to be clamped, got none")
+	}
+}
+
+func TestClampWordTimestamps_KeepsDrawnOutCJKSyllables(t *testing.T) {
+	// Character-level tokens: median ~0.1s. A 0.6s drawn-out syllable is
+	// normal speech and must not be clamped.
+	var words []api.Word
+	for i := 0; i < 20; i++ {
+		words = append(words, api.Word{Text: "あ", Start: float64(i) * 0.1, End: float64(i)*0.1 + 0.1, Type: "word"})
+	}
+	words = append(words, api.Word{Text: "ね", Start: 2.0, End: 2.6, Type: "word"})
+
+	result := ClampWordTimestamps(words, 2.5, 3.0)
+	if result.ClampedWords != 0 {
+		t.Errorf("expected no clamping, got %d", result.ClampedWords)
+	}
+}
+
+func TestClampWordTimestamps_SentenceStartKeepsEnd(t *testing.T) {
+	// A token right after a sentence end absorbed the pause before it:
+	// keep its End (when it is actually spoken), move its Start.
+	words := []api.Word{
+		{Text: "好", Start: 1.0, End: 1.2, Type: "word"},
+		{Text: "。", Start: 1.2, End: 1.2, Type: "word"},
+		{Text: "长", Start: 1.2, End: 9.0, Type: "word"},
+		{Text: "下", Start: 9.0, End: 9.2, Type: "word"},
+	}
+	ClampWordTimestamps(words, 2.5, 3.0)
+	if words[2].End != 9.0 || words[2].Start < 8.0 {
+		t.Errorf("expected start moved toward 9.0, got %.2f-%.2f", words[2].Start, words[2].End)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,9 +19,9 @@ import (
 
 // Engine orchestrates the full transcription pipeline.
 type Engine struct {
-	Config   *config.Config
-	Client   *api.Client
-	KeyMgr   *keys.Manager
+	Config     *config.Config
+	Client     *api.Client
+	KeyMgr     *keys.Manager
 	OnProgress ProgressCallback
 }
 
@@ -106,7 +107,12 @@ func (e *Engine) Transcribe(ctx context.Context, opts TranscribeOptions) (*Trans
 	if chunkPaths == nil {
 		if info.Duration > float64(splitDurSec) {
 			e.reportPhase(PhaseSplitting)
-			chunkPaths, err = media.SplitAudio(audioPath, splitDurSec, outputDir)
+			// Cut at silences near each boundary so no word is split
+			// between two chunks; fall back to fixed-length segments.
+			silences, _ := media.DetectSilences(audioPath, -35, 0.3)
+			window := math.Min(60, float64(splitDurSec)*0.2)
+			points := media.ChooseSplitPoints(info.Duration, float64(splitDurSec), silences, window)
+			chunkPaths, err = media.SplitAudioAt(audioPath, points, outputDir)
 			if err != nil {
 				return nil, fmt.Errorf("split failed: %w", err)
 			}
@@ -119,6 +125,9 @@ func (e *Engine) Transcribe(ctx context.Context, opts TranscribeOptions) (*Trans
 	timeOffsets := make([]float64, len(chunkPaths))
 	for i := range chunkPaths {
 		timeOffsets[i] = float64(i) * float64(splitDurSec)
+	}
+	if len(chunkPaths) > 1 {
+		timeOffsets = media.ChunkOffsets(chunkPaths, timeOffsets)
 	}
 
 	// Save state for resume
@@ -208,87 +217,25 @@ func (e *Engine) Transcribe(ctx context.Context, opts TranscribeOptions) (*Trans
 	if cfg.Output.SaveTranscriptJSON {
 		jsonPath := filepath.Join(outputDir, baseName+".transcript.json")
 		data, _ := json.MarshalIndent(transcript, "", "  ")
-		os.WriteFile(jsonPath, data, 0644)
+		os.WriteFile(jsonPath, data, 0o644)
 		// will set result.TranscriptPath below
 	}
 
 	// Compute frame-aware minimum gap (2 frames at source FPS)
-	minGap := info.FrameGap()
-
-	pipeCfg := subtitle.PipelineConfig{
-		MinDuration:       cfg.Subtitle.MinDuration,
-		MaxDuration:       cfg.Subtitle.MaxDuration,
-		MinGap:            minGap,
-		CJKCPS:            cfg.Subtitle.CJKCPS,
-		LatinCPS:          cfg.Subtitle.LatinCPS,
-		CJKCharsPerLine:   cfg.Subtitle.CJKCharsPerLine,
-		LatinCharsPerLine: cfg.Subtitle.LatinCharsPerLine,
-		MaxLines:          2,
-		LanguageCode:      transcript.LanguageCode,
-		WordLevel:         opts.WordLevel || cfg.Output.WordLevelSRT,
-		ClampFactor:       cfg.Subtitle.ClampFactor,
-		MaxWordDuration:   cfg.Subtitle.MaxWordDuration,
+	result, err := GenerateSubtitles(cfg, transcript, SubtitleJob{
+		OutputDir:  outputDir,
+		BaseName:   baseName,
+		Language:   lang,
+		MinGap:     info.FrameGap(),
+		WordLevel:  opts.WordLevel || cfg.Output.WordLevelSRT,
+		Format:     opts.Format,
+		TrackWords: opts.TrackWords,
+	})
+	if err != nil {
+		return nil, err
 	}
-
-	pipeResult := subtitle.RunPipeline(transcript.Words, pipeCfg)
-
-	isCJK := lang == "zh" || lang == "zho" || lang == "ja" || lang == "ko" ||
-		lang == "cmn" || lang == "yue" || lang == "jpn" || lang == "kor"
-	cpl := cfg.Subtitle.LatinCharsPerLine
-	if isCJK {
-		cpl = cfg.Subtitle.CJKCharsPerLine
-	}
-
-	result := &TranscribeResult{
-		Duration:    time.Since(startTime),
-		ChunksTotal: len(chunkPaths),
-		Language:    transcript.LanguageCode,
-	}
-
-	// Determine output format
-	format := opts.Format
-	if format == "" {
-		format = cfg.Output.Format
-	}
-	if format == "" {
-		format = "srt"
-	}
-
-	// Resolve track-words: CLI flag || config
-	trackWords := opts.TrackWords || cfg.Output.TrackWords
-
-	switch format {
-	case "ass":
-		assPath := filepath.Join(outputDir, baseName+".ass")
-		assCfg := buildASSConfig(lang, baseName, isCJK, cpl, trackWords, cfg)
-		if err := subtitle.WriteASS(assPath, pipeResult.Subtitles, assCfg); err != nil {
-			return nil, fmt.Errorf("write ASS: %w", err)
-		}
-		result.ASSPath = assPath
-
-		// Also write SRT as companion (always useful to have)
-		srtPath := filepath.Join(outputDir, baseName+".srt")
-		if err := subtitle.WriteSRT(srtPath, pipeResult.Subtitles, cpl); err != nil {
-			return nil, fmt.Errorf("write SRT: %w", err)
-		}
-		result.SRTPath = srtPath
-
-	default: // "srt"
-		srtPath := filepath.Join(outputDir, baseName+".srt")
-		if err := subtitle.WriteSRT(srtPath, pipeResult.Subtitles, cpl); err != nil {
-			return nil, fmt.Errorf("write SRT: %w", err)
-		}
-		result.SRTPath = srtPath
-	}
-
-	// Word-level SRT
-	if pipeCfg.WordLevel && len(pipeResult.Words) > 0 {
-		wordPath := filepath.Join(outputDir, baseName+".word.srt")
-		if err := subtitle.WriteWordLevelSRT(wordPath, pipeResult.Words); err != nil {
-			return nil, fmt.Errorf("write word SRT: %w", err)
-		}
-		result.WordSRTPath = wordPath
-	}
+	result.Duration = time.Since(startTime)
+	result.ChunksTotal = len(chunkPaths)
 
 	// Set transcript path (already saved above)
 	if cfg.Output.SaveTranscriptJSON {
@@ -382,74 +329,23 @@ func (e *Engine) transcribeURL(ctx context.Context, opts TranscribeOptions, lang
 	if cfg.Output.SaveTranscriptJSON {
 		jsonPath := filepath.Join(outputDir, baseName+".transcript.json")
 		data, _ := json.MarshalIndent(transcript, "", "  ")
-		os.WriteFile(jsonPath, data, 0644)
+		os.WriteFile(jsonPath, data, 0o644)
 	}
 
-	pipeCfg := subtitle.PipelineConfig{
-		MinDuration:       cfg.Subtitle.MinDuration,
-		MaxDuration:       cfg.Subtitle.MaxDuration,
-		MinGap:            cfg.Subtitle.MinGap,
-		CJKCPS:            cfg.Subtitle.CJKCPS,
-		LatinCPS:          cfg.Subtitle.LatinCPS,
-		CJKCharsPerLine:   cfg.Subtitle.CJKCharsPerLine,
-		LatinCharsPerLine: cfg.Subtitle.LatinCharsPerLine,
-		MaxLines:          2,
-		LanguageCode:      transcript.LanguageCode,
-		WordLevel:         opts.WordLevel || cfg.Output.WordLevelSRT,
-		ClampFactor:       cfg.Subtitle.ClampFactor,
-		MaxWordDuration:   cfg.Subtitle.MaxWordDuration,
+	result, err := GenerateSubtitles(cfg, transcript, SubtitleJob{
+		OutputDir:  outputDir,
+		BaseName:   baseName,
+		Language:   lang,
+		MinGap:     cfg.Subtitle.MinGap,
+		WordLevel:  opts.WordLevel || cfg.Output.WordLevelSRT,
+		Format:     opts.Format,
+		TrackWords: opts.TrackWords,
+	})
+	if err != nil {
+		return nil, err
 	}
-
-	pipeResult := subtitle.RunPipeline(transcript.Words, pipeCfg)
-
-	isCJK := lang == "zh" || lang == "zho" || lang == "ja" || lang == "ko" ||
-		lang == "cmn" || lang == "yue" || lang == "jpn" || lang == "kor"
-	cpl := cfg.Subtitle.LatinCharsPerLine
-	if isCJK {
-		cpl = cfg.Subtitle.CJKCharsPerLine
-	}
-
-	result := &TranscribeResult{
-		Duration:    time.Since(startTime),
-		ChunksTotal: 1,
-		Language:    transcript.LanguageCode,
-	}
-
-	// Determine output format
-	format := opts.Format
-	if format == "" {
-		format = cfg.Output.Format
-	}
-	if format == "" {
-		format = "srt"
-	}
-
-	// Resolve track-words: CLI flag || config
-	trackWords := opts.TrackWords || cfg.Output.TrackWords
-
-	switch format {
-	case "ass":
-		assPath := filepath.Join(outputDir, baseName+".ass")
-		assCfg := buildASSConfig(lang, baseName, isCJK, cpl, trackWords, cfg)
-		if err := subtitle.WriteASS(assPath, pipeResult.Subtitles, assCfg); err != nil {
-			return nil, fmt.Errorf("write ASS: %w", err)
-		}
-		result.ASSPath = assPath
-
-		// Also write SRT as companion
-		srtPath := filepath.Join(outputDir, baseName+".srt")
-		if err := subtitle.WriteSRT(srtPath, pipeResult.Subtitles, cpl); err != nil {
-			return nil, fmt.Errorf("write SRT: %w", err)
-		}
-		result.SRTPath = srtPath
-
-	default: // "srt"
-		srtPath := filepath.Join(outputDir, baseName+".srt")
-		if err := subtitle.WriteSRT(srtPath, pipeResult.Subtitles, cpl); err != nil {
-			return nil, fmt.Errorf("write SRT: %w", err)
-		}
-		result.SRTPath = srtPath
-	}
+	result.Duration = time.Since(startTime)
+	result.ChunksTotal = 1
 
 	if cfg.Output.SaveTranscriptJSON {
 		result.TranscriptPath = filepath.Join(outputDir, baseName+".transcript.json")
