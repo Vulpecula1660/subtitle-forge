@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/user/elevate/internal/api"
+	"github.com/Vulpecula1660/subtitle-forge/internal/api"
 )
 
 func TestClampWordTimestamps_Basic(t *testing.T) {

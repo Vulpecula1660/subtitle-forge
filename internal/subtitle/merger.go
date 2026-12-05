@@ -3,7 +3,7 @@ package subtitle
 import (
 	"math"
 
-	"github.com/user/elevate/internal/util"
+	"github.com/Vulpecula1660/subtitle-forge/internal/util"
 )
 
 // WordTiming holds per-word timing for karaoke/ASS output.

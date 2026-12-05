@@ -4,8 +4,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/user/elevate/internal/api"
-	"github.com/user/elevate/internal/util"
+	"github.com/Vulpecula1660/subtitle-forge/internal/api"
+	"github.com/Vulpecula1660/subtitle-forge/internal/util"
 )
 
 // SentenceEntry is a sentence with timing.

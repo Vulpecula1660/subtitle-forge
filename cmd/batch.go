@@ -10,12 +10,12 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
-	"github.com/user/elevate/internal/api"
-	"github.com/user/elevate/internal/config"
-	"github.com/user/elevate/internal/engine"
-	"github.com/user/elevate/internal/keys"
-	"github.com/user/elevate/internal/media"
-	"github.com/user/elevate/internal/proxy"
+	"github.com/Vulpecula1660/subtitle-forge/internal/api"
+	"github.com/Vulpecula1660/subtitle-forge/internal/config"
+	"github.com/Vulpecula1660/subtitle-forge/internal/engine"
+	"github.com/Vulpecula1660/subtitle-forge/internal/keys"
+	"github.com/Vulpecula1660/subtitle-forge/internal/media"
+	"github.com/Vulpecula1660/subtitle-forge/internal/proxy"
 )
 
 var (

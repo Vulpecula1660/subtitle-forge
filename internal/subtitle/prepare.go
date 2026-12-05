@@ -4,7 +4,7 @@ import (
 	"math"
 	"unicode"
 
-	"github.com/user/elevate/internal/api"
+	"github.com/Vulpecula1660/subtitle-forge/internal/api"
 )
 
 // trailingPunct is punctuation that closes the preceding text: sentence and

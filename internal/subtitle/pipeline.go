@@ -3,8 +3,8 @@ package subtitle
 import (
 	"strings"
 
-	"github.com/user/elevate/internal/api"
-	"github.com/user/elevate/internal/util"
+	"github.com/Vulpecula1660/subtitle-forge/internal/api"
+	"github.com/Vulpecula1660/subtitle-forge/internal/util"
 )
 
 // PipelineConfig holds all config for the subtitle generation pipeline.

@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"github.com/user/elevate/cmd"
+	"github.com/Vulpecula1660/subtitle-forge/cmd"
 )
 
 func main() {

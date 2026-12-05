@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/user/elevate/internal/util"
+	"github.com/Vulpecula1660/subtitle-forge/internal/util"
 )
 
 // ---------------------------------------------------------------------------

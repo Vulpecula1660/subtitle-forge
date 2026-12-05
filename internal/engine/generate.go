@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/user/elevate/internal/api"
-	"github.com/user/elevate/internal/config"
-	"github.com/user/elevate/internal/subtitle"
+	"github.com/Vulpecula1660/subtitle-forge/internal/api"
+	"github.com/Vulpecula1660/subtitle-forge/internal/config"
+	"github.com/Vulpecula1660/subtitle-forge/internal/subtitle"
 )
 
 // SubtitleJob describes how to turn a transcript into subtitle files.

@@ -8,9 +8,9 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
-	"github.com/user/elevate/internal/api"
-	"github.com/user/elevate/internal/config"
-	"github.com/user/elevate/internal/engine"
+	"github.com/Vulpecula1660/subtitle-forge/internal/api"
+	"github.com/Vulpecula1660/subtitle-forge/internal/config"
+	"github.com/Vulpecula1660/subtitle-forge/internal/engine"
 )
 
 var flagSubFPS float64

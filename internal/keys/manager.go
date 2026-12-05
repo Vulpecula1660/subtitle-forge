@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/user/elevate/internal/api"
+	"github.com/Vulpecula1660/subtitle-forge/internal/api"
 )
 
 // Manager handles API key rotation and lifecycle, thread-safe.

@@ -4,7 +4,7 @@ import (
 	"math"
 	"sort"
 
-	"github.com/user/elevate/internal/api"
+	"github.com/Vulpecula1660/subtitle-forge/internal/api"
 )
 
 // minClampThreshold is the shortest token duration that is ever treated as

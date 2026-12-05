@@ -1,4 +1,4 @@
-module github.com/user/elevate
+module github.com/Vulpecula1660/subtitle-forge
 
 go 1.26.2
 

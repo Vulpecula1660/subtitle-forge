@@ -6,7 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/user/elevate/internal/config"
+	"github.com/Vulpecula1660/subtitle-forge/internal/config"
 )
 
 var (

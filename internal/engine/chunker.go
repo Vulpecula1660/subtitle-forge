@@ -8,8 +8,8 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/user/elevate/internal/api"
-	"github.com/user/elevate/internal/keys"
+	"github.com/Vulpecula1660/subtitle-forge/internal/api"
+	"github.com/Vulpecula1660/subtitle-forge/internal/keys"
 )
 
 // ChunkResult holds the result of a single chunk upload.

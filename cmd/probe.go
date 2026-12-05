@@ -4,8 +4,8 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
-	"github.com/user/elevate/internal/media"
-	"github.com/user/elevate/internal/util"
+	"github.com/Vulpecula1660/subtitle-forge/internal/media"
+	"github.com/Vulpecula1660/subtitle-forge/internal/util"
 )
 
 var probeCmd = &cobra.Command{
