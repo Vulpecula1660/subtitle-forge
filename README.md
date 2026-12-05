@@ -1,10 +1,12 @@
-# Elevate
+# Subtitle Forge
 
 **High-accuracy audio/video transcription and subtitle generation powered by ElevenLabs Scribe.**
 
-Elevate wraps the ElevenLabs Speech-to-Text API into a battle-tested CLI pipeline that handles everything from 30-second trailers to 3-hour movies. Drop in a file or a YouTube URL, get production-ready subtitles.
+Subtitle Forge wraps the ElevenLabs Speech-to-Text API into a battle-tested CLI pipeline that handles everything from 30-second trailers to 3-hour movies. Drop in a file or a YouTube URL, get production-ready subtitles.
 
-## Why Elevate
+> This project is a derivative of [Ajatt-Tools/elevate](https://github.com/Ajatt-Tools/elevate) by asakura42, used and redistributed under the GNU GPL v3. See [Credits](#credits) for details.
+
+## Why Subtitle Forge
 
 - **State-of-the-art accuracy** — ElevenLabs Scribe v2 delivers the lowest word error rate across 90+ languages, outperforming Whisper, Deepgram, and AssemblyAI on most benchmarks.
 - **CJK-aware subtitle pipeline** — purpose-built for Chinese, Japanese, and Korean. Sentence splitting respects CJK punctuation, line breaking uses character-width logic, and reading speed targets are tuned per script (CJK CPS vs Latin CPS).
@@ -30,46 +32,47 @@ Elevate wraps the ElevenLabs Speech-to-Text API into a battle-tested CLI pipelin
 ### Install
 
 ```bash
-git clone <repo-url> && cd elevate
-go build -o elevate .
+git clone https://github.com/Vulpecula1660/subtitle-forge.git
+cd subtitle-forge
+go build -o subtitle-forge .
 ```
 
 ### Add your API key
 
 ```bash
-./elevate keys add sk-your-elevenlabs-key-here
+./subtitle-forge keys add sk-your-elevenlabs-key-here
 ```
 
 You can add multiple keys for automatic rotation:
 
 ```bash
-./elevate keys add sk-key-one
-./elevate keys add sk-key-two
-./elevate keys import keys.txt   # one key per line
+./subtitle-forge keys add sk-key-one
+./subtitle-forge keys add sk-key-two
+./subtitle-forge keys import keys.txt   # one key per line
 ```
 
 ### Transcribe
 
 ```bash
 # Local video file (auto-extracts audio, splits if >8min, generates SRT)
-./elevate transcribe movie.mkv
+./subtitle-forge transcribe movie.mkv
 
 # YouTube URL (zero download — ElevenLabs fetches it server-side)
-./elevate transcribe --url "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+./subtitle-forge transcribe --url "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
 
 # Batch process a directory
-./elevate batch /path/to/videos/
+./subtitle-forge batch /path/to/videos/
 
 # Specify language for better accuracy
-./elevate transcribe --language zh movie_mandarin.mkv
+./subtitle-forge transcribe --language zh movie_mandarin.mkv
 
 # Choose a specific audio stream (0-based)
-./elevate transcribe --stream 1 movie_with_multiple_audio.mkv
+./subtitle-forge transcribe --stream 1 movie_with_multiple_audio.mkv
 ```
 
 ### Output
 
-For `movie.mkv`, Elevate produces:
+For `movie.mkv`, Subtitle Forge produces:
 
 | File | Content |
 |------|---------|
@@ -81,14 +84,14 @@ For `movie.mkv`, Elevate produces:
 After changing `[subtitle]` settings, rebuild the subtitles from the saved transcript (no upload, no API quota):
 
 ```bash
-./elevate subtitle movie.transcript.json            # → movie.srt
-./elevate subtitle movie.transcript.json -f ass -t  # → movie.ass with karaoke
-./elevate subtitle movie.transcript.json --fps 23.976 -o out/
+./subtitle-forge subtitle movie.transcript.json            # → movie.srt
+./subtitle-forge subtitle movie.transcript.json -f ass -t  # → movie.ass with karaoke
+./subtitle-forge subtitle movie.transcript.json --fps 23.976 -o out/
 ```
 
 ## Configuration
 
-On first run, Elevate creates `~/.config/elevate/config.toml` with sensible defaults:
+On first run, Subtitle Forge creates `~/.config/subtitle-forge/config.toml` with sensible defaults:
 
 ```toml
 [api]
@@ -126,13 +129,13 @@ save_transcript_json = true
 ## Key Management
 
 ```bash
-elevate keys list           # show all keys with usage stats
-elevate keys add <key>      # add and verify a key
-elevate keys remove <key>   # remove a key
-elevate keys import <file>  # bulk import from file
+subtitle-forge keys list           # show all keys with usage stats
+subtitle-forge keys add <key>      # add and verify a key
+subtitle-forge keys remove <key>   # remove a key
+subtitle-forge keys import <file>  # bulk import from file
 ```
 
-Keys are stored in `~/.config/elevate/keys.json` with per-key usage tracking (request count, total audio seconds, last used timestamp). Keys rotate automatically — when one hits its quota, the next active key takes over.
+Keys are stored in `~/.config/subtitle-forge/keys.json` with per-key usage tracking (request count, total audio seconds, last used timestamp). Keys rotate automatically — when one hits its quota, the next active key takes over.
 
 ## Architecture
 
@@ -162,10 +165,27 @@ internal/
 
 ## Known Limitations
 
-- **ElevenLabs merged token bug** — Scribe occasionally merges sentence-ending punctuation with the next word (e.g., `？Harry。`), and the token then spans the pause between the sentences. Elevate splits these tokens and estimates the word's timing from the token end, which is accurate to within a few hundred milliseconds. Tracked upstream at [elevenlabs-python#607](https://github.com/elevenlabs/elevenlabs-python/issues/607).
+- **ElevenLabs merged token bug** — Scribe occasionally merges sentence-ending punctuation with the next word (e.g., `？Harry。`), and the token then spans the pause between the sentences. Subtitle Forge splits these tokens and estimates the word's timing from the token end, which is accurate to within a few hundred milliseconds. Tracked upstream at [elevenlabs-python#607](https://github.com/elevenlabs/elevenlabs-python/issues/607).
 - **Non-deterministic results** — the STT model may return slightly different transcripts for the same audio across API calls. Use the `seed` parameter (planned) for reproducibility.
 - **URL mode skips chunking** — `--url` sends the full URL to ElevenLabs; local chunking does not apply. Files up to 10 hours / 3 GB are supported by the API.
 
+## Credits
+
+Subtitle Forge is based on [Ajatt-Tools/elevate](https://github.com/Ajatt-Tools/elevate), originally created by asakura42 and contributors, and is distributed under the same license (GNU GPL v3).
+
+This fork adds and changes the following:
+
+- Silence-aware chunk splitting (split points chosen at pauses, with offsets derived from probed chunk durations).
+- `subtitle` command to regenerate SRT/ASS from a saved transcript without re-transcribing.
+- Merged-token splitting and timestamp repair.
+- Per-character duration clamping that preserves drawn-out CJK syllables.
+- Display timing improvements: lingering, gap closing, long-pause splitting, and overlap prevention.
+- Phrase-aware two-line wrapping with Japanese kinsoku rules.
+- Millisecond-rounded SRT/ASS timestamps.
+- Renamed the module, CLI, and config paths to `subtitle-forge`.
+
+The original project and this derivative are free software; you may redistribute and/or modify them under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
 ## License
 
-GPL3
+[GNU General Public License v3.0](LICENSE)

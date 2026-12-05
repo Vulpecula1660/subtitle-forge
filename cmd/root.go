@@ -15,15 +15,15 @@ var (
 )
 
 var rootCmd = &cobra.Command{
-	Use:   "elevate",
+	Use:   "subtitle-forge",
 	Short: "ElevenLabs Audio/Video Transcription Engine",
-	Long: `elevate is a CLI tool for transcribing audio and video files
+	Long: `subtitle-forge is a CLI tool for transcribing audio and video files
 using the ElevenLabs Scribe API with API key rotation, proxy support,
 chunked processing, and intelligent CJK-aware subtitle generation.`,
 	// Ensure config exists on every invocation.
 	PersistentPreRun: func(cmd *cobra.Command, args []string) {
 		if _, err := config.Load(); err != nil {
-			fmt.Fprintf(os.Stderr, "elevate: warning: config load failed: %v\n", err)
+			fmt.Fprintf(os.Stderr, "subtitle-forge: warning: config load failed: %v\n", err)
 		}
 	},
 }
@@ -54,14 +54,14 @@ and does not require a credit card.
 
   1. Sign up at https://elevenlabs.io/app/sign-up  (free)
   2. Go to Settings → API Keys, copy your key
-  3. Run:  elevate keys add <your-key>
+  3. Run:  subtitle-forge keys add <your-key>
 
 You can add multiple keys for rotation:
-  elevate keys add <key1>
-  elevate keys add <key2>
+  subtitle-forge keys add <key1>
+  subtitle-forge keys add <key2>
 
 Or import from a file (one key per line):
-  elevate keys import keys.txt
+  subtitle-forge keys import keys.txt
 
 Then retry your command.
 `

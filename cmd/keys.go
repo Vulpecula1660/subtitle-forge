@@ -37,7 +37,7 @@ var keysListCmd = &cobra.Command{
 			fmt.Println()
 			fmt.Println("  1. Sign up at https://elevenlabs.io/app/sign-up  (free)")
 			fmt.Println("  2. Go to Settings -> API Keys, copy your key")
-			fmt.Println("  3. Run:  elevate keys add <your-key>")
+			fmt.Println("  3. Run:  subtitle-forge keys add <your-key>")
 			return nil
 		}
 

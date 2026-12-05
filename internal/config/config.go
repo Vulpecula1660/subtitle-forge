@@ -156,7 +156,7 @@ func Load() (*Config, error) {
 	if os.IsNotExist(err) || (err == nil && info.Size() == 0) {
 		// First run or empty file — write defaults to disk.
 		if saveErr := Save(cfg); saveErr != nil {
-			fmt.Fprintf(os.Stderr, "elevate: warning: could not write default config to %s: %v\n", path, saveErr)
+			fmt.Fprintf(os.Stderr, "subtitle-forge: warning: could not write default config to %s: %v\n", path, saveErr)
 		}
 		return cfg, nil
 	}

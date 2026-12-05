@@ -145,7 +145,7 @@ func DefaultASSConfig() ASSConfig {
 func ASSConfigForLanguage(lang string) ASSConfig {
 	p := PresetForLanguage(lang)
 	return ASSConfig{
-		Title:        "Elevate Transcription",
+		Title:        "Subtitle Forge",
 		FontName:     p.FontName,
 		FontSize:     p.FontSize,
 		Bold:         p.Bold,

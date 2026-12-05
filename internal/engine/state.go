@@ -33,7 +33,7 @@ type ChunkState struct {
 
 // StatePath returns the state file path for an input file.
 func StatePath(inputFile string) string {
-	return inputFile + ".elevate_state.json"
+	return inputFile + ".subtitle-forge_state.json"
 }
 
 // LoadState loads checkpoint state from disk.

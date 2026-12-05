@@ -13,26 +13,26 @@ func ConfigDir() string {
 	case "darwin":
 		home, err := os.UserHomeDir()
 		if err != nil || home == "" {
-			fmt.Fprintf(os.Stderr, "elevate: warning: cannot determine home directory: %v\n", err)
-			return filepath.Join(".", ".elevate")
+			fmt.Fprintf(os.Stderr, "subtitle-forge: warning: cannot determine home directory: %v\n", err)
+			return filepath.Join(".", ".subtitle-forge")
 		}
-		return filepath.Join(home, "Library", "Application Support", "elevate")
+		return filepath.Join(home, "Library", "Application Support", "subtitle-forge")
 	case "windows":
 		if appdata := os.Getenv("APPDATA"); appdata != "" {
-			return filepath.Join(appdata, "elevate")
+			return filepath.Join(appdata, "subtitle-forge")
 		}
 		home, _ := os.UserHomeDir()
-		return filepath.Join(home, "AppData", "Roaming", "elevate")
+		return filepath.Join(home, "AppData", "Roaming", "subtitle-forge")
 	default: // linux and others
 		if xdg := os.Getenv("XDG_CONFIG_HOME"); xdg != "" {
-			return filepath.Join(xdg, "elevate")
+			return filepath.Join(xdg, "subtitle-forge")
 		}
 		home, err := os.UserHomeDir()
 		if err != nil || home == "" {
-			fmt.Fprintf(os.Stderr, "elevate: warning: cannot determine home directory: %v\n", err)
-			return filepath.Join(".", ".elevate")
+			fmt.Fprintf(os.Stderr, "subtitle-forge: warning: cannot determine home directory: %v\n", err)
+			return filepath.Join(".", ".subtitle-forge")
 		}
-		return filepath.Join(home, ".config", "elevate")
+		return filepath.Join(home, ".config", "subtitle-forge")
 	}
 }
 
